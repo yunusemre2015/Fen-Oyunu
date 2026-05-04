@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fen Survivor - Final Sürüm</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            /* ARKA PLAN RESMİN BURADA */
+            background: url('arkpln.png') no-repeat center center fixed; 
+            background-size: cover;
+            color: white; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            overflow: hidden; 
+        }
+        
+        /* İLK 4 SANİYE GÖRÜNEN GİRİŞ RESMİ */
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 1s ease-out;
+        }
+        #splash-screen img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .container { 
+            background: rgba(255, 255, 255, 0.9); 
+            color: #1e293b; 
+            padding: 30px; 
+            border-radius: 20px; 
+            width: 650px; 
+            text-align: center; 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5); 
+            border-top: 10px solid #2563eb; 
+            position: relative; 
+            display: none; 
+            backdrop-filter: blur(5px);
+        }
+        
+        #kura-screen { display: block; }
+        #question-screen { display: none; }
+        #feedback-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 20px; z-index: 10; justify-content: center; align-items: center; flex-direction: column; font-size: 2.5em; font-weight: 800; color: white; text-align: center; padding: 20px; box-sizing: border-box; }
+        
+        #display-name { font-size: 3.5em; font-weight: 800; margin: 20px 0; color: #2563eb; background: #f1f5f9; border-radius: 15px; min-height: 140px; display: flex; align-items: center; justify-content: center; border: 4px dashed #cbd5e1; }
+        .player-tag { background: #2563eb; color: white; padding: 5px 15px; border-radius: 20px; display: inline-block; margin-bottom: 10px; font-weight: bold; }
+        .question { font-size: 1.4em; margin-bottom: 20px; font-weight: 600; color: #334155; line-height: 1.4; }
+        .options { display: grid; grid-template-columns: 1fr; gap: 10px; }
+        
+        button { padding: 15px; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1.1em; transition: 0.2s; }
+        #draw-btn { background: #2563eb; color: white; width: 100%; box-shadow: 0 5px 0 #1d4ed8; }
+        .opt-btn { background: white; border: 2px solid #e2e8f0; color: #1e293b; text-align: left; padding-left: 20px; }
+        .opt-btn:hover { background: #f1f5f9; border-color: #2563eb; }
+        
+        #fullscreen-btn { position: fixed; top: 10px; right: 10px; background: #64748b; color: white; font-size: 0.8em; padding: 8px 12px; z-index: 1100; opacity: 0.6; border-radius: 5px; }
+        .info { margin-top: 20px; font-size: 0.9em; color: #64748b; }
+    </style>
+</head>
+<body>
+
+<div id="splash-screen">
+    <img src="giris.png" alt="Açılış">
+</div>
+
+<button id="fullscreen-btn" onclick="toggleFullScreen()">🖥️ TAM EKRAN</button>
+
+<div class="container" id="main-container">
+    <div id="feedback-overlay"></div>
+    <div id="kura-screen">
+        <h1 style="color:#1e40af; margin-top:0;">🎯 Fen Survivor: 64 Soru</h1>
+        <div id="display-name">?</div>
+        <button id="draw-btn" onclick="drawName()">KURA ÇEK</button>
+        <div class="info">Kalan: <span id="rem-count">16</span> | Soru: <span id="q-total">0/64</span></div>
+    </div>
+    <div id="question-screen">
+        <div class="player-tag" id="current-player">İsim</div>
+        <p class="question" id="q-text">Soru?</p>
+        <div class="options" id="opt-area"></div>
+    </div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(f, t, d) {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = t; o.frequency.value = f;
+        g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + d);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + d);
+    }
+
+    window.onload = function() {
+        setTimeout(function() {
+            const splash = document.getElementById('splash-screen');
+            splash.style.opacity = '0';
+            setTimeout(() => {
+                splash.style.display = 'none';
+                document.getElementById('main-container').style.display = 'block';
+            }, 1000);
+        }, 4000);
+    };
+
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+            document.getElementById("fullscreen-btn").innerText = "❌ ÇIK";
+        } else {
+            document.exitFullscreen();
+            document.getElementById("fullscreen-btn").innerText = "🖥️ TAM EKRAN";
+        }
+    }
+
+    const names = ["Tarık Eymen", "Ahmet Aytuğ", "Asya", "Aybars", "Aymira", "Bahar", "Ceylin Erva", "Defne", "Emir Tuğra", "Eylül", "Güneş", "Kutay", "Mustafa", "Yunus Emre", "Ömer Doruk", "Serra Su"];
+    let pool = [...names];
+    let selectedPerson = "";
+    let questionIndex = 0;
+
+    const questions = [
+        // --- GÜNEŞ, DÜNYA VE AY ÜNİTESİ ---
+        { q: "Güneş'in yapısında en çok bulunan gaz hangisidir?", a: ["Hidrojen", "Oksijen", "Azot", "Helyum"], c: 0 },
+        { q: "Ay'ın 'D' harfine benzeyen ana evresi hangisidir?", a: ["Son Dördün", "Yeni Ay", "İlk Dördün", "Dolunay"], c: 2 },
+        { q: "Güneş lekelerini ilk gözlemleyen bilim insanı kimdir?", a: ["Newton", "Galileo", "Edison", "Einstein"], c: 1 },
+        { q: "Güneş kendi ekseni etrafında hangi yöne döner?", a: ["Batıdan Doğuya", "Doğudan Batıya", "Kuzeyden Güneye", "Dönmez"], c: 0 },
+        { q: "Dünya'dan bakınca Ay'ın hep aynı yüzünü görmemizin nedeni?", a: ["Ay'ın çok uzak olması", "Dönüş sürelerinin eşitliği", "Ay'ın ışık kaynağı olması", "Dünya'nın büyük olması"], c: 1 },
+        { q: "Güneş'in yüzeyindeki daha soğuk ve koyu renkli bölgelere ne denir?", a: ["Krater", "Güneş lekesi", "Lav", "Güneş çukuru"], c: 1 },
+        { q: "Ay'ın yüzeyindeki gök taşı çarpmalarıyla oluşan çukurlara ne denir?", a: ["Vadi", "Dağ", "Krater", "Deniz"], c: 2 },
+        { q: "Güneş'in şekli aşağıdakilerden hangisine benzer?", a: ["Küp", "Küre", "Piramit", "Daire"], c: 1 },
+        { q: "Ay'ın ışık almayan, tamamen karanlık göründüğü evre?", a: ["Dolunay", "Yeni Ay", "İlk Dördün", "Son Dördün"], c: 1 },
+        { q: "Güneş ile Dünya arasındaki mesafe yaklaşık kaç milyon km'dir?", a: ["150", "384", "10", "1000"], c: 0 },
+        { q: "Ay'ın 'ters C' harfine benzeyen evresi hangisidir?", a: ["İlk Dördün", "Dolunay", "Hilal", "Son Dördün"], c: 2 },
+        { q: "Güneş enerjisini hangi gazın helyuma dönüşmesiyle elde eder?", a: ["Oksijen", "Hidrojen", "Azot", "Karbondioksit"], c: 1 },
+        { q: "Ay'ın ana evreleri arası süre yaklaşık kaç haftadır?", a: ["1 Hafta", "2 Hafta", "1 Ay", "24 Saat"], c: 0 },
+        { q: "Güneş bir yıldız mıdır, gezegen midir?", a: ["Gezegen", "Uydu", "Yıldız", "Göktaşı"], c: 2 },
+        { q: "Ay'ın atmosferi nasıldır?", a: ["Çok kalındır", "Yok denecek kadar azdır", "Dünya ile aynıdır", "Sadece su buharıdır"], c: 1 },
+        { q: "Dünya'nın çapı Ay'ın çapının yaklaşık kaç katıdır?", a: ["2", "4", "10", "100"], c: 1 },
+
+        // --- CANLILAR DÜNYASI / HÜCRE ---
+        { q: "Hücrenin enerji santrali hangi organeldir?", a: ["Ribozom", "Mitokondri", "Koful", "Golgi"], c: 1 },
+        { q: "Bitki hücrelerinde yeşil renk veren organel?", a: ["Sentrozom", "Kloroplast", "Lizozom", "Çekirdek"], c: 1 },
+        { q: "Hücrenin yönetim merkezi neresidir?", a: ["Sitoplazma", "Çekirdek", "Hücre Zarı", "Koful"], c: 1 },
+        { q: "Protein sentezi yapan organel hangisidir?", a: ["Lizozom", "Ribozom", "Golgi", "Koful"], c: 1 },
+        { q: "Hücrenin kileridir (depo)?", a: ["Koful", "Ribozom", "Mitokondri", "Çekirdek"], c: 0 },
+        { q: "Hücre içi sindirimi kim yapar?", a: ["Koful", "Lizozom", "Ribozom", "Golgi"], c: 1 },
+        { q: "Salgı üretip paketleyen organel?", a: ["Mitokondri", "Golgi", "Lizozom", "Ribozom"], c: 1 },
+        { q: "Hücre zarı özelliği hangisidir?", a: ["Cansız", "Seçici geçirgen", "Tam geçirgen", "Sert"], c: 1 },
+        { q: "Bitki hücrelerinin şekli neden köşelidir?", a: ["Çekirdekten", "Hücre duvarından", "Kloroplasttan", "Sudan"], c: 1 },
+        { q: "Hücre içi madde taşımacılığı yapan kanal sistemi?", a: ["Endoplazmik Retikulum", "Golgi", "Lizozom", "Ribozom"], c: 0 },
+        { q: "Hangi organel bitkide büyük ve az, hayvanda küçük ve çoktur?", a: ["Koful", "Ribozom", "Mitokondri", "Çekirdek"], c: 0 },
+        { q: "Hayvan hücrelerinin şekli nasıldır?", a: ["Köşeli", "Yuvarlak", "Üçgen", "Kare"], c: 1 },
+        { q: "Hücre duvarı hangi canlıda bulunur?", a: ["İnsan", "Kedi", "Çiçek", "Aslan"], c: 2 },
+        { q: "Balıklar neyle solunum yapar?", a: ["Akciğer", "Deri", "Solungaç", "Trake"], c: 2 },
+        { q: "Mantarlar hangi grupta incelenir?", a: ["Bitkiler", "Hayvanlar", "Mantarlar", "Mikroskobik Canlılar"], c: 2 },
+        { q: "Kendi besinini üreten canlı grubu hangisidir?", a: ["Hayvanlar", "Mantarlar", "Bitkiler", "Virüsler"], c: 2 },
+
+        // --- KUVVET VE HAREKET ---
+        { q: "Kuvveti ölçen aletin adı nedir?", a: ["Dinamometre", "Termometre", "Metre", "Terazi"], c: 0 },
+        { q: "Kuvvet birimi nedir?", a: ["Gram", "Newton", "Metre", "Litre"], c: 1 },
+        { q: "Sürtünme kuvveti harekete hangi yöndedir?", a: ["Aynı", "Zıt", "Dik", "Yönü yok"], c: 1 },
+        { q: "Dinamometre içindeki yayın hangi özelliği kullanılır?", a: ["Rengi", "Esnekliği", "Ağırlığı", "Sertliği"], c: 1 },
+        { q: "Sürtünmeyi azaltmak için ne yapılır?", a: ["Zımparalama", "Yağlama", "Kum dökme", "Tırtıklı taban"], c: 1 },
+        { q: "Sürtünmeyi artırmak için ne yapılır?", a: ["Yağlama", "Tekerlek takma", "Yollara kum dökme", "Cilalama"], c: 2 },
+        { q: "Paraşütlerin geniş olmasının sebebi nedir?", a: ["Hızlanmak", "Hava direncini artırmak", "Hafiflemek", "Süslü olmak"], c: 1 },
+        { q: "Pürüzlü yüzeylerde sürtünme nasıldır?", a: ["Azdır", "Çoktur", "Yoktur", "Sıfırdır"], c: 1 },
+        { q: "Kuvvet duran cismi ne yapabilir?", a: ["Hızlandırır", "Durdurur", "Hareket ettirir", "Hepsi"], c: 3 },
+        { q: "Dinamometre sınırı aşılırsa ne olur?", a: ["Kopmaz", "Yayın esnekliği bozulur", "Hassaslaşır", "Renk değiştirir"], c: 1 },
+        { q: "Hangisi temas gerektirmeyen bir kuvvettir?", a: ["Kapıyı itmek", "Topa vurmak", "Mıknatısın çekmesi", "Sırayı çekmek"], c: 2 },
+        { q: "Hava direnci hareket yönüne ........... uygulanır.", a: ["Zıt", "Aynı", "Dik", "Paralel"], c: 0 },
+        { q: "Gemi uçlarının 'V' şeklinde olmasının sebebi?", a: ["Daha çok yük almak", "Su direncini azaltmak", "Batmamak", "Hızlı durmak"], c: 1 },
+        { q: "Esnek maddeye örnek hangisidir?", a: ["Cam", "Paket lastiği", "Tahta", "Demir"], c: 1 },
+        { q: "Dinamometreler neye göre daha hassas ölçüm yapar?", a: ["Kalın yay", "İnce yay", "Kısa yay", "Sert yay"], c: 1 },
+        { q: "Newton birimi ne ile sembolize edilir?", a: ["G", "N", "m", "kg"], c: 1 },
+
+        // --- MADDE VE DEĞİŞİM / VÜCUT SİSTEMLERİ ---
+        { q: "Kafatası kemikleri hangi kemik türüdür?", a: ["Uzun", "Yassı", "Kısa", "Oynar"], c: 1 },
+        { q: "Kemiklerin birbirine bağlandığı yere ne denir?", a: ["Kas", "Eklem", "Deri", "Sinir"], c: 1 },
+        { q: "Midemizde hangi tür kas bulunur?", a: ["Çizgili", "Düz", "Kalp", "İskelet"], c: 1 },
+        { q: "Kolumuzdaki kas türü hangisidir?", a: ["Düz", "Çizgili", "Kalp", "İstemsiz"], c: 1 },
+        { q: "Bacak kemiklerimiz hangi türe girer?", a: ["Yassı", "Kısa", "Uzun", "Hareketsiz"], c: 2 },
+        { q: "Kıkırdak nerede bulunur?", a: ["Kafatası", "Kulak kepçesi", "Diş", "Tırnak"], c: 1 },
+        { q: "Kemik uçlarındaki esnek yapı?", a: ["Kas", "Kıkırdak", "Damar", "Deri"], c: 1 },
+        { q: "Omurga kemikleri arasındaki eklem?", a: ["Oynar", "Oynamaz", "Yarı oynar", "Tam oynar"], c: 2 },
+        { q: "Kısa kemik hangisidir?", a: ["Kol kemiği", "El bilek kemiği", "Kaburga", "Kafatası"], c: 1 },
+        { q: "Kalp kası çalışma olarak kime benzer?", a: ["Çizgili", "Düz", "Yassı", "Kısa"], c: 1 },
+        { q: "İskeletin temel görevi nedir?", a: ["Vücuda şekil vermek", "Kan üretmek", "Organları korumak", "Hepsi"], c: 3 },
+        { q: "Kütle ne ile ölçülür?", a: ["Dinamometre", "Eşit kollu terazi", "Termometre", "Metre"], c: 1 },
+        { q: "Saf bir madde ısı aldığında sıcaklığı nasıl değişir?", a: ["Artar", "Azalır", "Değişmez", "Yok olur"], c: 0 },
+        { q: "Buharlaşma maddenin hangi kısmında olur?", a: ["Sadece dipte", "Her yerinde", "Yüzeyde", "Sadece ortada"], c: 2 },
+        { q: "Kaynama maddenin hangi kısmında olur?", a: ["Yüzeyde", "Her yerinde", "Sadece üstte", "Sadece kenarda"], c: 1 },
+        { q: "Maddenin dışarı ısı vererek sıvıdan katıya geçmesine ne denir?", a: ["Erime", "Donma", "Yoğuşma", "Süblimleşme"], c: 1 }
+    ];
+
+    function drawName() {
+        if (pool.length === 0) pool = [...names]; 
+        const display = document.getElementById("display-name");
+        const btn = document.getElementById("draw-btn");
+        btn.disabled = true;
+
+        let spins = 0;
+        const interval = setInterval(() => {
+            display.innerText = names[Math.floor(Math.random() * names.length)];
+            spins++;
+            if (spins > 15) {
+                clearInterval(interval);
+                const idx = Math.floor(Math.random() * pool.length);
+                selectedPerson = pool.splice(idx, 1)[0];
+                display.innerText = "⭐ " + selectedPerson + " ⭐";
+                playSound(600, 'sine', 0.3);
+                setTimeout(showQuestion, 1000);
+            }
+        }, 70);
+    }
+
+    function showQuestion() {
+        document.getElementById("kura-screen").style.display = "none";
+        document.getElementById("question-screen").style.display = "block";
+        document.getElementById("current-player").innerText = selectedPerson;
+        document.getElementById("q-total").innerText = (questionIndex + 1) + "/64";
+        
+        const q = questions[questionIndex];
+        document.getElementById("q-text").innerText = q.q;
+        const area = document.getElementById("opt-area");
+        area.innerHTML = "";
+        
+        q.a.forEach((opt, i) => {
+            const b = document.createElement("button");
+            b.className = "opt-btn";
+            b.innerText = opt;
+            b.onclick = () => check(i, b);
+            area.appendChild(b);
+        });
+    }
+
+    function check(idx, btn) {
+        const correct = questions[questionIndex].c;
+        const overlay = document.getElementById("feedback-overlay");
+        overlay.style.display = "flex";
+        const btns = document.querySelectorAll(".opt-btn");
+        btns.forEach(b => b.disabled = true);
+
+        if (idx === correct) {
+            overlay.innerText = "✅ DOĞRU!";
+            overlay.style.backgroundColor = "rgba(16, 185, 129, 0.95)";
+            playSound(800, 'sine', 0.2);
+        } else {
+            overlay.innerText = "❌ YANLIŞ!\nDoğru Cevap:\n" + questions[questionIndex].a[correct];
+            overlay.style.backgroundColor = "rgba(239, 68, 68, 0.95)";
+            playSound(150, 'sawtooth', 0.4);
+        }
+
+        setTimeout(() => {
+            overlay.style.display = "none";
+            questionIndex++;
+            if (questionIndex >= questions.length) {
+                alert("Oyun bitti!");
+                location.reload();
+            } else {
+                document.getElementById("question-screen").style.display = "none";
+                document.getElementById("kura-screen").style.display = "block";
+                document.getElementById("display-name").innerText = "?";
+                document.getElementById("draw-btn").disabled = false;
+                document.getElementById("rem-count").innerText = pool.length;
+            }
+        }, 2500);
+    }
+</script>
+</body>
+</html>
